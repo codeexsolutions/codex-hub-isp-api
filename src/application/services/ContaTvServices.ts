@@ -1,11 +1,12 @@
 import { inject, injectable } from "tsyringe";
 import bcrypt from "bcrypt";
 import IContaTvServices, { CadastroContaTvResultado } from "../interfaces/IContaTvServices";
-import IContaTvRepository from "../../core/interfaces/IContaTvRepository";
+import IContaTvRepository, { ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
 import ILinkTesteIptvRepository from "../../core/interfaces/ILinkTesteIptvRepository";
 import DeylerTrialService from "../../infrastructure/apis/DeylerTrialService";
 import { contaTvModel } from "../../core/models/contaTvModel";
 import JwtService from "./JwtServices";
+import IProvedorServices from "../interfaces/IProvedorServices";
 
 const SALT_ROUNDS = 10;
 
@@ -15,24 +16,44 @@ export default class ContaTvServices implements IContaTvServices {
     private readonly _contaTvRepository: IContaTvRepository;
     private readonly _linkTesteIptvRepository: ILinkTesteIptvRepository;
     private readonly _deylerTrialService: DeylerTrialService;
+    private readonly _provedorServices: IProvedorServices;
     private readonly _jwtService: JwtService;
 
     constructor(
         @inject("IContaTvRepository") contaTvRepository: IContaTvRepository,
         @inject("ILinkTesteIptvRepository") linkTesteIptvRepository: ILinkTesteIptvRepository,
         @inject(DeylerTrialService) deylerTrialService: DeylerTrialService,
+        @inject("IProvedorServices") provedorServices: IProvedorServices,
     ) {
         this._contaTvRepository = contaTvRepository;
         this._linkTesteIptvRepository = linkTesteIptvRepository;
         this._deylerTrialService = deylerTrialService;
+        this._provedorServices = provedorServices;
         this._jwtService = new JwtService();
     }
 
     private gerarToken(conta: contaTvModel): string {
-        return this._jwtService.GerarToken({ id: conta.id.toString(), codigoProvedor: "", contaTvId: conta.id.toString(), role: "conta-tv" });
+        const codigoProvedor = conta.codigo_provedor_fk != null ? conta.codigo_provedor_fk.toString() : "";
+        return this._jwtService.GerarToken({ id: conta.id.toString(), codigoProvedor, contaTvId: conta.id.toString(), role: "conta-tv" });
     }
 
-    async Cadastrar(nome: string, email: string, senha: string): Promise<CadastroContaTvResultado> {
+    // Código de provedor é opcional: se vier, precisa existir (o cliente
+    // vira "de provedor" — herda o branding dele e entra na conta, pra ser
+    // usado depois na cobrança por volume de clientes gerados).
+    private async validarCodigoProvedor(codigoProvedor?: string | null): Promise<number | null> {
+        if (!codigoProvedor?.trim())
+            return null;
+
+        try {
+            await this._provedorServices.ObterProvedor(codigoProvedor.trim());
+        } catch {
+            throw new Error("Código de provedor inválido.");
+        }
+
+        return Number.parseInt(codigoProvedor.trim());
+    }
+
+    async Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null): Promise<CadastroContaTvResultado> {
         if (!nome?.trim() || !email?.trim() || !senha || senha.length < 6)
             throw new Error("Informe nome, email e uma senha com pelo menos 6 caracteres.");
 
@@ -41,6 +62,8 @@ export default class ContaTvServices implements IContaTvServices {
         if (existente)
             throw new Error("Já existe uma conta com esse email.");
 
+        const codigoProvedorValidado = await this.validarCodigoProvedor(codigoProvedor);
+
         const linkTeste = await this._linkTesteIptvRepository.ObterPadrao();
         if (!linkTeste)
             throw new Error("Nenhum link de teste IPTV configurado no painel ainda.");
@@ -48,7 +71,7 @@ export default class ContaTvServices implements IContaTvServices {
         const iptv = await this._deylerTrialService.GerarTeste(linkTeste.url);
         const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
 
-        const conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv);
+        const conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado);
 
         return { token: this.gerarToken(conta), conta };
     }
@@ -94,5 +117,9 @@ export default class ContaTvServices implements IContaTvServices {
 
     async Excluir(id: number): Promise<void> {
         await this._contaTvRepository.Excluir(id);
+    }
+
+    async ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]> {
+        return await this._contaTvRepository.ResumoPorProvedor();
     }
 }

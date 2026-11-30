@@ -1,4 +1,5 @@
 import { contaTvModel } from "../../core/models/contaTvModel";
+import { ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
 
 export type CadastroContaTvResultado = {
     token: string;
@@ -6,7 +7,7 @@ export type CadastroContaTvResultado = {
 };
 
 export default interface IContaTvServices {
-    Cadastrar(nome: string, email: string, senha: string): Promise<CadastroContaTvResultado>;
+    Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null): Promise<CadastroContaTvResultado>;
     Login(email: string, senha: string): Promise<CadastroContaTvResultado>;
     ObterMinhaConta(contaId: number): Promise<contaTvModel>;
 
@@ -16,4 +17,5 @@ export default interface IContaTvServices {
     ContarNaoNotificadas(): Promise<number>;
     MarcarNotificada(id: number): Promise<void>;
     Excluir(id: number): Promise<void>;
+    ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]>;
 }

@@ -12,4 +12,5 @@ export type contaTvModel = {
     status_pagamento: "pendente" | "pago" | "expirado";
     notificado: boolean;
     criado_em: string;
+    codigo_provedor_fk: number | null;
 }

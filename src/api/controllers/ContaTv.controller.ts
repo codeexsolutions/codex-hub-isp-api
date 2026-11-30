@@ -13,6 +13,7 @@ function paraResposta(resultado: { token: string; conta: any }) {
         vencimento: conta.iptv_vencimento,
         statusPagamento: conta.status_pagamento,
         linkPagamento: conta.link_pagamento,
+        codigoProvedor: conta.codigo_provedor_fk ? String(conta.codigo_provedor_fk) : null,
     };
 }
 
@@ -26,10 +27,10 @@ export default class ContaTvController {
     }
 
     async Cadastrar(req: Request, res: Response) {
-        const { nome, email, senha } = req.body || {};
+        const { nome, email, senha, codigoProvedor } = req.body || {};
 
         try {
-            const resultado = await this._contaTvService.Cadastrar(nome, email, senha);
+            const resultado = await this._contaTvService.Cadastrar(nome, email, senha, codigoProvedor);
             return res.status(201).json({ data: paraResposta(resultado) });
         } catch (error: any) {
             return res.status(400).json({ message: error.message });
@@ -58,6 +59,7 @@ export default class ContaTvController {
                     vencimento: conta.iptv_vencimento,
                     statusPagamento: conta.status_pagamento,
                     linkPagamento: conta.link_pagamento,
+                    codigoProvedor: conta.codigo_provedor_fk ? String(conta.codigo_provedor_fk) : null,
                 },
             });
         } catch (error: any) {
@@ -116,5 +118,12 @@ export default class ContaTvController {
         } catch (error: any) {
             return res.status(400).json({ message: error.message });
         }
+    }
+
+    // Volume de clientes gerados por provedor — base pra cobrar o provedor
+    // pelo uso do app (substitui a cobrança por chave de ativação manual).
+    async ResumoPorProvedor(req: Request, res: Response) {
+        const resumo = await this._contaTvService.ResumoPorProvedor();
+        return res.json({ data: resumo });
     }
 }

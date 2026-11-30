@@ -1,5 +1,5 @@
 import { inject, injectable } from "tsyringe";
-import IContaTvRepository, { DadosIptvTeste } from "../../core/interfaces/IContaTvRepository";
+import IContaTvRepository, { DadosIptvTeste, ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
 import IDBContext from "../interfaces/IDbContext";
 import { contaTvModel } from "../../core/models/contaTvModel";
 
@@ -24,13 +24,13 @@ export default class ContaTvRepository implements IContaTvRepository {
         return result[0] ?? null;
     }
 
-    async Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste): Promise<contaTvModel> {
+    async Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null): Promise<contaTvModel> {
         const insert = `INSERT INTO contas_tv
-            (nome, email, senha_hash, iptv_usuario, iptv_senha, iptv_dns, iptv_pacote, iptv_vencimento, link_pagamento)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *;`;
+            (nome, email, senha_hash, iptv_usuario, iptv_senha, iptv_dns, iptv_pacote, iptv_vencimento, link_pagamento, codigo_provedor_fk)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *;`;
         const result = await this._db.Execulte<contaTvModel>(insert, [
             nome, email, senhaHash,
-            iptv.usuario, iptv.senha, iptv.dns, iptv.pacote, iptv.vencimento, iptv.linkPagamento,
+            iptv.usuario, iptv.senha, iptv.dns, iptv.pacote, iptv.vencimento, iptv.linkPagamento, codigoProvedor,
         ]);
         return result[0];
     }
@@ -64,5 +64,12 @@ export default class ContaTvRepository implements IContaTvRepository {
 
     async Excluir(id: number): Promise<void> {
         await this._db.Execulte(`DELETE FROM contas_tv WHERE id = $1;`, [id]);
+    }
+
+    async ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]> {
+        const select = `SELECT codigo_provedor_fk, COUNT(*)::int AS total
+            FROM contas_tv WHERE codigo_provedor_fk IS NOT NULL
+            GROUP BY codigo_provedor_fk ORDER BY total DESC;`;
+        return await this._db.Execulte<ResumoClientesPorProvedor>(select, []);
     }
 }

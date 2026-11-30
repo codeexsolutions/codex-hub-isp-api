@@ -8,6 +8,7 @@ const contaTvAdminRoute = Router();
 const contaTvController = container.resolve(ContaTvController);
 
 contaTvAdminRoute.get('/', authMiddleware, adminMiddleware, contaTvController.Listar.bind(contaTvController));
+contaTvAdminRoute.get('/resumo-por-provedor', authMiddleware, adminMiddleware, contaTvController.ResumoPorProvedor.bind(contaTvController));
 contaTvAdminRoute.patch('/:id/status', authMiddleware, adminMiddleware, contaTvController.DefinirStatusPagamento.bind(contaTvController));
 contaTvAdminRoute.patch('/:id/iptv', authMiddleware, adminMiddleware, contaTvController.DefinirIptv.bind(contaTvController));
 contaTvAdminRoute.get('/nao-lidos/contar', authMiddleware, adminMiddleware, contaTvController.ContarNaoNotificadas.bind(contaTvController));

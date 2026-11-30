@@ -9,14 +9,20 @@ export type DadosIptvTeste = {
     linkPagamento: string;
 };
 
+export type ResumoClientesPorProvedor = {
+    codigo_provedor_fk: number;
+    total: number;
+};
+
 export default interface IContaTvRepository {
     ObterPorEmail(email: string): Promise<contaTvModel | null>;
     ObterPorId(id: number): Promise<contaTvModel | null>;
-    Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste): Promise<contaTvModel>;
+    Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null): Promise<contaTvModel>;
     Listar(): Promise<contaTvModel[]>;
     DefinirStatusPagamento(id: number, status: string): Promise<contaTvModel>;
     DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: Date | null): Promise<contaTvModel>;
     ContarNaoNotificadas(): Promise<number>;
     MarcarNotificada(id: number): Promise<void>;
     Excluir(id: number): Promise<void>;
+    ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]>;
 }
