@@ -18,4 +18,5 @@ export default interface IContaTvServices {
     MarcarNotificada(id: number): Promise<void>;
     Excluir(id: number): Promise<void>;
     ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]>;
+    ListarPorProvedor(codigoProvedor: number): Promise<contaTvModel[]>;
 }

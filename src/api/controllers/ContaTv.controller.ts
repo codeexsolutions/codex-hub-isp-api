@@ -126,4 +126,30 @@ export default class ContaTvController {
         const resumo = await this._contaTvService.ResumoPorProvedor();
         return res.json({ data: resumo });
     }
+
+    // --- Painel do provedor (ISP) ---
+
+    // Reflexo só-leitura, escopado pelo próprio código do provedor logado —
+    // nome, usuário/senha e vencimento do IPTV de quem criou conta com o
+    // código dele, pra ele acompanhar/dar suporte. Nunca expõe senha_hash
+    // nem dados de outro provedor.
+    async ListarMeusClientes(req: AuthRequest, res: Response) {
+        const codigoProvedor = Number.parseInt(req.usuario?.codigoProvedor as string);
+        if (!codigoProvedor)
+            return res.status(400).json({ message: "Sessão sem provedor associado." });
+
+        const contas = await this._contaTvService.ListarPorProvedor(codigoProvedor);
+        return res.json({
+            data: contas.map((c) => ({
+                id: c.id,
+                nome: c.nome,
+                email: c.email,
+                iptvUsuario: c.iptv_usuario,
+                iptvSenha: c.iptv_senha,
+                iptvVencimento: c.iptv_vencimento,
+                statusPagamento: c.status_pagamento,
+                criadoEm: c.criado_em,
+            })),
+        });
+    }
 }

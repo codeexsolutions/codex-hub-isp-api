@@ -122,4 +122,8 @@ export default class ContaTvServices implements IContaTvServices {
     async ResumoPorProvedor(): Promise<ResumoClientesPorProvedor[]> {
         return await this._contaTvRepository.ResumoPorProvedor();
     }
+
+    async ListarPorProvedor(codigoProvedor: number): Promise<contaTvModel[]> {
+        return await this._contaTvRepository.ListarPorProvedor(codigoProvedor);
+    }
 }

@@ -17,6 +17,7 @@ import marcadoresRoute from "./marcadores.route";
 import esportesRoute from "./esportes.route";
 import contaTvRoute from "./contaTv.route";
 import contaTvAdminRoute from "./contaTvAdmin.route";
+import contaTvProvedorRoute from "./contaTvProvedor.route";
 import linkTesteIptvAdminRoute from "./linkTesteIptvAdmin.route";
 
 const routes = Router();
@@ -39,6 +40,7 @@ routes.use('/marcadores', marcadoresRoute)
 routes.use('/esportes', esportesRoute)
 routes.use('/synk-tv', contaTvRoute)
 routes.use('/painel/admin/synk-tv-clientes', contaTvAdminRoute)
+routes.use('/painel/provedor/synk-tv-clientes', contaTvProvedorRoute)
 routes.use('/painel/admin/links-teste-iptv', linkTesteIptvAdminRoute)
 
 export default routes;

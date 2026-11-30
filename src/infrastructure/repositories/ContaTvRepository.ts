@@ -72,4 +72,9 @@ export default class ContaTvRepository implements IContaTvRepository {
             GROUP BY codigo_provedor_fk ORDER BY total DESC;`;
         return await this._db.Execulte<ResumoClientesPorProvedor>(select, []);
     }
+
+    async ListarPorProvedor(codigoProvedor: number): Promise<contaTvModel[]> {
+        const select = `SELECT * FROM contas_tv WHERE codigo_provedor_fk = $1 ORDER BY criado_em DESC;`;
+        return await this._db.Execulte<contaTvModel>(select, [codigoProvedor]);
+    }
 }
