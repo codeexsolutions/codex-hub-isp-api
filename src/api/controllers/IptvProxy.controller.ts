@@ -317,12 +317,22 @@ export default class IptvProxyController {
             if (alvo.protocol !== "http:" && alvo.protocol !== "https:") return res.status(400).end();
             if (enderecoProibido(alvo.hostname)) return res.status(400).end();
 
-            // Timeout maior que o do Manifesto: aqui é o segmento de vídeo
-            // inteiro (alguns MB), não só o texto da playlist — servidor de
-            // teste mais lento já estourou os 15s antigos no meio do envio,
-            // deixando a resposta pela metade (ERR_HTTP2_PROTOCOL_ERROR no
-            // navegador em vez de um erro limpo).
-            const upstream = await fetch(upstreamUrl, { headers: { Connection: "close" }, signal: AbortSignal.timeout(30000) });
+            // O player (HLS) cancela segmento o tempo todo -- troca de canal,
+            // busca o próximo antes de precisar dele, etc. Sem isso, quando o
+            // navegador fecha a conexão (res "close") o upstream.body (ainda
+            // em voo dentro do undici) ficava sendo destruído por baixo, sem
+            // o undici saber -- e o parser dele quebrava com um
+            // AssertionError (assert(!this.paused), Parser.finish) que é
+            // lançado fora da nossa Promise, e por isso não cai no catch:
+            // derrubava o processo Node inteiro (todo mundo, não só esse
+            // canal). O AbortController avisa o próprio fetch() que a
+            // reprodução acabou, que é o jeito suportado do undici de
+            // cancelar uma request em andamento.
+            const cancelamento = new AbortController();
+            res.on("close", () => cancelamento.abort());
+            const sinal = AbortSignal.any([AbortSignal.timeout(30000), cancelamento.signal]);
+
+            const upstream = await fetch(upstreamUrl, { signal: sinal });
             if (!upstream.ok || !upstream.body) return res.status(upstream.status || 502).end();
 
             res.set("Content-Type", upstream.headers.get("content-type") || "video/mp2t");
