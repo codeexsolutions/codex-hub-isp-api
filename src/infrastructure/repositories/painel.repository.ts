@@ -872,14 +872,16 @@ export default class PainelRepository implements IPainelRepository {
     // Conta quantos clientes synk-tv (cadastro estilo Netflix — nome/email/
     // credenciais, ver contas_tv) esse provedor tem AGORA — usado pra aplicar
     // valor_lista por unidade abaixo. É uma cobrança recorrente: enquanto o
-    // cliente existir (vinculado ao código do provedor), entra na fatura de
-    // todo mês; ao ser excluído, sai da contagem (e some da fatura seguinte).
+    // cliente existir (vinculado ao código do provedor) e não estiver
+    // "expirado" (equivalente ao antigo status='revogado' — deixou de contar
+    // na fatura), entra na fatura de todo mês; ao ser excluído, sai da
+    // contagem (e some da fatura seguinte).
     // Substitui a antiga contagem por código de Ativação TV — a chave de
     // ativação manual não existe mais; o que importa agora é o cliente de
     // verdade (nome, credenciais IPTV e provedor), não um código avulso.
     private async ContarClientesSynkTv(codigoProvedor:number) : Promise<number> {
         const select = `SELECT COUNT(*) AS total FROM contas_tv
-            WHERE codigo_provedor_fk = $1;`;
+            WHERE codigo_provedor_fk = $1 AND status_pagamento != 'expirado';`;
         const result = await this._db.Execulte<{ total:string }>(select, [codigoProvedor]);
         return Number(result[0]?.total ?? 0);
     }
