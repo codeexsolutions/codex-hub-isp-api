@@ -869,13 +869,17 @@ export default class PainelRepository implements IPainelRepository {
         return { competencia, vencimento };
     }
 
-    // Conta quantos códigos de Ativação TV o provedor tem ATIVOS agora (não importa
-    // em que mês foram gerados) — usado pra aplicar valor_lista por unidade abaixo.
-    // É uma cobrança recorrente: enquanto o código estiver ativo, entra na fatura de
-    // todo mês; ao revogar, sai da contagem (e some da fatura seguinte).
-    private async ContarAtivacoesTvAtivas(codigoProvedor:number) : Promise<number> {
-        const select = `SELECT COUNT(*) AS total FROM ativacoes_tv
-            WHERE codigo_provedor_fk = $1 AND status = 'ativo';`;
+    // Conta quantos clientes synk-tv (cadastro estilo Netflix — nome/email/
+    // credenciais, ver contas_tv) esse provedor tem AGORA — usado pra aplicar
+    // valor_lista por unidade abaixo. É uma cobrança recorrente: enquanto o
+    // cliente existir (vinculado ao código do provedor), entra na fatura de
+    // todo mês; ao ser excluído, sai da contagem (e some da fatura seguinte).
+    // Substitui a antiga contagem por código de Ativação TV — a chave de
+    // ativação manual não existe mais; o que importa agora é o cliente de
+    // verdade (nome, credenciais IPTV e provedor), não um código avulso.
+    private async ContarClientesSynkTv(codigoProvedor:number) : Promise<number> {
+        const select = `SELECT COUNT(*) AS total FROM contas_tv
+            WHERE codigo_provedor_fk = $1;`;
         const result = await this._db.Execulte<{ total:string }>(select, [codigoProvedor]);
         return Number(result[0]?.total ?? 0);
     }
@@ -886,12 +890,12 @@ export default class PainelRepository implements IPainelRepository {
 
         const { competencia, vencimento } = this.calcularCompetenciaEVencimento(assinatura.data_adesao);
 
-        // valor_lista (definido pelo admin, por provedor) é cobrado por código ainda
-        // ativo, todo mês; desconto (parceria diferenciada) abate direto da
-        // mensalidade. Nunca deixa o total negativo.
+        // valor_lista (definido pelo admin, por provedor) é cobrado por cliente synk-tv
+        // vinculado a esse provedor, todo mês; desconto (parceria diferenciada) abate
+        // direto da mensalidade. Nunca deixa o total negativo.
         let valor = Number(assinatura.valor_mensalidade) - Number(assinatura.desconto ?? 0);
         if (assinatura.valor_lista) {
-            const quantidade = await this.ContarAtivacoesTvAtivas(codigoProvedor);
+            const quantidade = await this.ContarClientesSynkTv(codigoProvedor);
             valor += Number(assinatura.valor_lista) * quantidade;
         }
         valor = Math.max(valor, 0);
@@ -899,9 +903,9 @@ export default class PainelRepository implements IPainelRepository {
         // Se a fatura do mês já existe e ainda está pendente, sincroniza valor/vencimento
         // com a assinatura atual — sem isso, mudar o plano/valor no admin nunca refletia
         // numa fatura já gerada (nem no PIX, que é montado a partir do valor dela). O mesmo
-        // vale pra contagem de ativações TV do mês: ela é recalculada a cada varredura até
-        // a fatura ser paga, pra acompanhar código gerado depois da fatura já existir.
-        // Fatura já paga ou cancelada nunca é tocada (é histórico).
+        // vale pra contagem de clientes synk-tv do mês: ela é recalculada a cada varredura
+        // até a fatura ser paga, pra acompanhar cliente cadastrado depois da fatura já
+        // existir. Fatura já paga ou cancelada nunca é tocada (é histórico).
         const insert = `INSERT INTO provedor_faturas (codigo_provedor_fk, competencia, vencimento, valor)
             VALUES ($1, $2, $3, $4)
             ON CONFLICT (codigo_provedor_fk, competencia) DO UPDATE SET
