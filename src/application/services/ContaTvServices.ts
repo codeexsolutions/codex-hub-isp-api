@@ -1,7 +1,7 @@
 import { inject, injectable } from "tsyringe";
 import bcrypt from "bcrypt";
 import IContaTvServices, { CadastroContaTvResultado } from "../interfaces/IContaTvServices";
-import IContaTvRepository, { ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
+import IContaTvRepository, { DadosIptvTeste, ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
 import ILinkTesteIptvRepository from "../../core/interfaces/ILinkTesteIptvRepository";
 import DeylerTrialService from "../../infrastructure/apis/DeylerTrialService";
 import { contaTvModel } from "../../core/models/contaTvModel";
@@ -72,6 +72,55 @@ export default class ContaTvServices implements IContaTvServices {
         const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
 
         const conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado);
+
+        return { token: this.gerarToken(conta), conta };
+    }
+
+    // Cadastro pelo próprio admin — tudo opcional além de nome/email (o app
+    // ainda não está nas lojas, então o admin pode já saber a credencial
+    // IPTV de verdade do cliente, por exemplo migrando de outro sistema, em
+    // vez de gerar um teste novo). Só chama o gerador de teste (Deyler) se o
+    // admin não informou usuário/senha/dns IPTV manualmente.
+    async CadastrarManual(
+        nome: string, email: string, senha: string, codigoProvedor?: string | null,
+        iptvManual?: { usuario?: string; senha?: string; dns?: string; vencimento?: string | null },
+        statusPagamento?: string, linkPagamento?: string,
+    ): Promise<CadastroContaTvResultado> {
+        if (!nome?.trim() || !email?.trim())
+            throw new Error("Informe nome e email.");
+
+        const emailNormalizado = email.trim().toLowerCase();
+        const existente = await this._contaTvRepository.ObterPorEmail(emailNormalizado);
+        if (existente)
+            throw new Error("Já existe uma conta com esse email.");
+
+        const codigoProvedorValidado = await this.validarCodigoProvedor(codigoProvedor);
+
+        let iptv: DadosIptvTeste;
+        if (iptvManual?.usuario?.trim() && iptvManual?.senha?.trim() && iptvManual?.dns?.trim()) {
+            iptv = {
+                usuario: iptvManual.usuario.trim(),
+                senha: iptvManual.senha.trim(),
+                dns: iptvManual.dns.trim(),
+                pacote: "",
+                vencimento: iptvManual.vencimento ? new Date(iptvManual.vencimento) : new Date(Date.now() + 3 * 60 * 60 * 1000),
+                linkPagamento: linkPagamento?.trim() || "",
+            };
+        } else {
+            const linkTeste = await this._linkTesteIptvRepository.ObterPadrao();
+            if (!linkTeste)
+                throw new Error("Nenhum link de teste IPTV configurado no painel ainda.");
+            iptv = await this._deylerTrialService.GerarTeste(linkTeste.url);
+        }
+
+        const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
+        let conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado);
+
+        if (statusPagamento && statusPagamento !== "pendente") {
+            if (!["pago", "expirado"].includes(statusPagamento))
+                throw new Error("Status inválido.");
+            conta = await this._contaTvRepository.DefinirStatusPagamento(conta.id, statusPagamento);
+        }
 
         return { token: this.gerarToken(conta), conta };
     }

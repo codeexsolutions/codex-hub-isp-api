@@ -8,6 +8,11 @@ export type CadastroContaTvResultado = {
 
 export default interface IContaTvServices {
     Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null): Promise<CadastroContaTvResultado>;
+    CadastrarManual(
+        nome: string, email: string, senha: string, codigoProvedor?: string | null,
+        iptvManual?: { usuario?: string; senha?: string; dns?: string; vencimento?: string | null },
+        statusPagamento?: string, linkPagamento?: string,
+    ): Promise<CadastroContaTvResultado>;
     Login(email: string, senha: string): Promise<CadastroContaTvResultado>;
     ObterMinhaConta(contaId: number): Promise<contaTvModel>;
 

@@ -84,13 +84,19 @@ export default class ContaTvController {
     }
 
     // Cadastro feito pelo próprio admin — enquanto o app não está nas lojas,
-    // o cliente não consegue se cadastrar sozinho. Mesmo fluxo do cadastro
-    // público (gera teste IPTV automático, já vem com vencimento certo).
+    // o cliente não consegue se cadastrar sozinho. Só nome/email são
+    // obrigatórios; se usuário/senha/dns IPTV não vierem, gera um teste
+    // automático (mesmo fluxo do cadastro público) — senão usa a credencial
+    // informada direto (ex.: migrando um cliente de outro sistema).
     async CadastrarManual(req: Request, res: Response) {
-        const { nome, email, senha, codigoProvedor } = req.body || {};
+        const { nome, email, senha, codigoProvedor, iptvUsuario, iptvSenha, iptvDns, vencimento, statusPagamento, linkPagamento } = req.body || {};
 
         try {
-            const resultado = await this._contaTvService.Cadastrar(nome, email, senha || senhaAleatoria(), codigoProvedor);
+            const resultado = await this._contaTvService.CadastrarManual(
+                nome, email, senha || senhaAleatoria(), codigoProvedor,
+                { usuario: iptvUsuario, senha: iptvSenha, dns: iptvDns, vencimento },
+                statusPagamento, linkPagamento,
+            );
             const { senha_hash, ...conta } = resultado.conta as any;
             return res.status(201).json({ data: conta });
         } catch (error: any) {
