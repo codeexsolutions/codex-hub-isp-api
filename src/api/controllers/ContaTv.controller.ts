@@ -1,7 +1,16 @@
 import { inject, injectable } from "tsyringe";
+import { randomBytes } from "crypto";
 import { Request, Response } from "express";
 import { AuthRequest } from "../middleware/IAuthRequest";
 import IContaTvServices from "../../application/interfaces/IContaTvServices";
+
+// Cliente cadastrado manualmente pelo admin (ver CadastrarManual) ainda não
+// usa o app — login/senha de conta synk-tv não importa pra ele por enquanto,
+// então uma senha aleatória satisfaz a regra de "pelo menos 6 caracteres"
+// sem o admin ter que inventar uma.
+function senhaAleatoria(): string {
+    return randomBytes(9).toString("base64url");
+}
 
 // Monta o objeto de credenciais IPTV que o app salva de forma transparente
 // (nunca expõe senha_hash nem id interno de pagamento sensível).
@@ -72,6 +81,37 @@ export default class ContaTvController {
     async Listar(req: Request, res: Response) {
         const contas = await this._contaTvService.Listar();
         return res.json({ data: contas.map(({ senha_hash, ...resto }) => resto) });
+    }
+
+    // Cadastro feito pelo próprio admin — enquanto o app não está nas lojas,
+    // o cliente não consegue se cadastrar sozinho. Mesmo fluxo do cadastro
+    // público (gera teste IPTV automático, já vem com vencimento certo).
+    async CadastrarManual(req: Request, res: Response) {
+        const { nome, email, senha, codigoProvedor } = req.body || {};
+
+        try {
+            const resultado = await this._contaTvService.Cadastrar(nome, email, senha || senhaAleatoria(), codigoProvedor);
+            const { senha_hash, ...conta } = resultado.conta as any;
+            return res.status(201).json({ data: conta });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
+
+    // Vincula (ou desvincula, mandando codigoProvedor vazio) um cliente já
+    // existente a um provedor — pra quem foi cadastrado antes desse campo
+    // existir, ou cadastrado sem código por engano, aparecer no painel certo.
+    async DefinirProvedor(req: Request, res: Response) {
+        const id = Number.parseInt(req.params.id as string);
+        const { codigoProvedor } = req.body || {};
+
+        try {
+            const conta = await this._contaTvService.DefinirCodigoProvedor(id, codigoProvedor);
+            const { senha_hash, ...resto } = conta as any;
+            return res.json({ data: resto });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
     }
 
     async DefinirStatusPagamento(req: Request, res: Response) {

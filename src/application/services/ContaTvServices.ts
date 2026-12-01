@@ -107,6 +107,11 @@ export default class ContaTvServices implements IContaTvServices {
         return await this._contaTvRepository.DefinirIptv(id, usuario.trim(), senha.trim(), dns.trim(), vencimento ? new Date(vencimento) : null);
     }
 
+    async DefinirCodigoProvedor(id: number, codigoProvedor?: string | null): Promise<contaTvModel> {
+        const codigoProvedorValidado = await this.validarCodigoProvedor(codigoProvedor);
+        return await this._contaTvRepository.DefinirCodigoProvedor(id, codigoProvedorValidado);
+    }
+
     async ContarNaoNotificadas(): Promise<number> {
         return await this._contaTvRepository.ContarNaoNotificadas();
     }

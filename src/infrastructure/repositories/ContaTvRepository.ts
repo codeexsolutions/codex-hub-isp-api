@@ -52,6 +52,12 @@ export default class ContaTvRepository implements IContaTvRepository {
         return result[0];
     }
 
+    async DefinirCodigoProvedor(id: number, codigoProvedor: number | null): Promise<contaTvModel> {
+        const update = `UPDATE contas_tv SET codigo_provedor_fk = $1 WHERE id = $2 RETURNING *;`;
+        const result = await this._db.Execulte<contaTvModel>(update, [codigoProvedor, id]);
+        return result[0];
+    }
+
     async ContarNaoNotificadas(): Promise<number> {
         const select = `SELECT COUNT(*)::int AS total FROM contas_tv WHERE notificado = false;`;
         const result = await this._db.Execulte<{ total: number }>(select, []);
