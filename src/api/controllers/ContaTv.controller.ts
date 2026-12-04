@@ -134,10 +134,10 @@ export default class ContaTvController {
 
     async DefinirIptv(req: Request, res: Response) {
         const id = Number.parseInt(req.params.id as string);
-        const { usuario, senha, dns, vencimento } = req.body || {};
+        const { usuario, senha, dns, vencimento, linkPagamento } = req.body || {};
 
         try {
-            const conta = await this._contaTvService.DefinirIptv(id, usuario, senha, dns, vencimento ?? null);
+            const conta = await this._contaTvService.DefinirIptv(id, usuario, senha, dns, vencimento ?? null, linkPagamento ?? null);
             return res.json({ data: conta });
         } catch (error: any) {
             return res.status(400).json({ message: error.message });

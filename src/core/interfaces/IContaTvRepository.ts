@@ -20,7 +20,7 @@ export default interface IContaTvRepository {
     Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null): Promise<contaTvModel>;
     Listar(): Promise<contaTvModel[]>;
     DefinirStatusPagamento(id: number, status: string): Promise<contaTvModel>;
-    DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: Date | null): Promise<contaTvModel>;
+    DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: Date | null, linkPagamento: string | null): Promise<contaTvModel>;
     DefinirCodigoProvedor(id: number, codigoProvedor: number | null): Promise<contaTvModel>;
     ContarNaoNotificadas(): Promise<number>;
     MarcarNotificada(id: number): Promise<void>;

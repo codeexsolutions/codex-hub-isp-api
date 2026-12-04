@@ -150,10 +150,12 @@ export default class ContaTvServices implements IContaTvServices {
         return await this._contaTvRepository.DefinirStatusPagamento(id, status);
     }
 
-    async DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: string | null): Promise<contaTvModel> {
+    async DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: string | null, linkPagamento?: string | null): Promise<contaTvModel> {
         if (!usuario?.trim() || !senha?.trim() || !dns?.trim())
             throw new Error("Informe usuário, senha e DNS.");
-        return await this._contaTvRepository.DefinirIptv(id, usuario.trim(), senha.trim(), dns.trim(), vencimento ? new Date(vencimento) : null);
+        return await this._contaTvRepository.DefinirIptv(
+            id, usuario.trim(), senha.trim(), dns.trim(), vencimento ? new Date(vencimento) : null, linkPagamento?.trim() || null,
+        );
     }
 
     async DefinirCodigoProvedor(id: number, codigoProvedor?: string | null): Promise<contaTvModel> {
