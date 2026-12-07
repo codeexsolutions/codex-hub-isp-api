@@ -1062,6 +1062,11 @@ export default class PainelRepository implements IPainelRepository {
         const update = `UPDATE iptv_config SET url_padrao = $1, atualizado_em = now()
             WHERE id = 1 RETURNING url_padrao;`;
         const result = await this._db.Execulte<iptvConfigModel>(update, [urlPadrao]);
+        // Espelha pra quem já tem conta synk-tv (cadastro automático via
+        // teste IPTV) -- sem isso, uma conta cadastrada antes de configurar
+        // (ou com DNS salvo em branco) nunca consegue consultar o servidor
+        // (ver IptvProxyController.Chamar: "servidor" vazio => 400).
+        await this._db.Execulte(`UPDATE contas_tv SET iptv_dns = $1;`, [urlPadrao]);
         return result[0];
     }
 
