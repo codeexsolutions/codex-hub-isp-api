@@ -12,6 +12,13 @@ import IProvedorServices from "../interfaces/IProvedorServices";
 
 const SALT_ROUNDS = 10;
 
+function ehDataFutura(data: Date): boolean {
+    const hoje = new Date();
+    const hojeSemHora = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
+    const dataSemHora = new Date(data.getFullYear(), data.getMonth(), data.getDate()).getTime();
+    return dataSemHora > hojeSemHora;
+}
+
 @injectable()
 export default class ContaTvServices implements IContaTvServices {
 
@@ -199,11 +206,15 @@ export default class ContaTvServices implements IContaTvServices {
                     continue;
 
                 const vencimentoAtual = conta.iptv_vencimento ? new Date(conta.iptv_vencimento).getTime() : 0;
-                if (vencimentoReal.getTime() > vencimentoAtual) {
+                if (vencimentoReal.getTime() > vencimentoAtual)
                     await this._contaTvRepository.AtualizarVencimento(conta.id, vencimentoReal);
-                    if (conta.status_pagamento !== "pago")
-                        await this._contaTvRepository.DefinirStatusPagamento(conta.id, "pago");
-                }
+
+                // Status é só a data (sem hora): vencimento depois de hoje = pago,
+                // hoje ou antes = pendente. Ex.: vencimento 30/12 com hoje 17/12 =
+                // pago; vencimento 16/12 com hoje 17/12 = pendente.
+                const statusCorreto = ehDataFutura(vencimentoReal) ? "pago" : "pendente";
+                if (conta.status_pagamento !== statusCorreto)
+                    await this._contaTvRepository.DefinirStatusPagamento(conta.id, statusCorreto);
             } catch (erro) {
                 console.error(`Falha ao sincronizar vencimento da conta ${conta.id}:`, erro);
             }
