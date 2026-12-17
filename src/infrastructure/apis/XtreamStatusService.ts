@@ -7,16 +7,25 @@ function normalizarServidor(url: string): string {
     return s.replace(/\/+$/, "");
 }
 
+export type StatusXtream = {
+    vencimento: Date;
+    // Status cru do Xtream (Active/Expired/Banned/Disabled) — só diz se a
+    // lista está habilitada no servidor, não distingue teste de pago (isso
+    // quem decide é a data do vencimento).
+    status: string;
+};
+
 // A Deyler não avisa quando um cliente renova (sem API/webhook documentado,
 // e a página de checkout que exporia isso é bloqueada por Cloudflare pro
 // nosso backend — ver DeylerCheckoutStatusService, removido por não
 // funcionar). A fonte real é o próprio servidor Xtream: toda lista devolve
-// o vencimento atual (exp_date) no login — reflete qualquer renovação na
-// hora, direto do provedor, sem depender de ninguém nos avisar.
+// o vencimento atual (exp_date) e o status no login — reflete qualquer
+// renovação/bloqueio na hora, direto do provedor, sem depender de ninguém
+// nos avisar.
 @injectable()
 export default class XtreamStatusService {
 
-    async ConsultarVencimento(dns: string, usuario: string, senha: string): Promise<Date | null> {
+    async ConsultarStatus(dns: string, usuario: string, senha: string): Promise<StatusXtream | null> {
         const base = normalizarServidor(dns);
         if (!base || !usuario || !senha) return null;
 
@@ -31,7 +40,9 @@ export default class XtreamStatusService {
             if (!info || Number(info.auth) !== 1 || !info.exp_date) return null;
 
             const timestamp = Number(info.exp_date);
-            return Number.isFinite(timestamp) ? new Date(timestamp * 1000) : null;
+            if (!Number.isFinite(timestamp)) return null;
+
+            return { vencimento: new Date(timestamp * 1000), status: String(info.status ?? "") };
         } catch {
             return null;
         }

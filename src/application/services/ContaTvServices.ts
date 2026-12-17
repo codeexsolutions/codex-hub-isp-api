@@ -201,18 +201,22 @@ export default class ContaTvServices implements IContaTvServices {
 
         for (const conta of candidatas) {
             try {
-                const vencimentoReal = await this._xtreamStatusService.ConsultarVencimento(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
-                if (!vencimentoReal)
+                const resultado = await this._xtreamStatusService.ConsultarStatus(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
+                if (!resultado)
                     continue;
+                const { vencimento: vencimentoReal, status: statusXtream } = resultado;
 
                 const vencimentoAtual = conta.iptv_vencimento ? new Date(conta.iptv_vencimento).getTime() : 0;
                 if (vencimentoReal.getTime() > vencimentoAtual)
                     await this._contaTvRepository.AtualizarVencimento(conta.id, vencimentoReal);
 
-                // Status é só a data (sem hora): vencimento depois de hoje = pago,
-                // hoje ou antes = pendente. Ex.: vencimento 30/12 com hoje 17/12 =
-                // pago; vencimento 16/12 com hoje 17/12 = pendente.
-                const statusCorreto = ehDataFutura(vencimentoReal) ? "pago" : "pendente";
+                // Status é a data (sem hora) combinada com o status cru do Xtream:
+                // vencimento depois de hoje = pago, hoje ou antes = pendente — mas
+                // se o próprio servidor disser que a lista está banida/desativada/
+                // expirada, isso prevalece mesmo com data futura (ex: cliente banido
+                // antes de vencer continua "Banned" lá, não deve aparecer como pago).
+                const statusBloqueadoNoServidor = ["expired", "banned", "disabled"].includes(statusXtream.toLowerCase());
+                const statusCorreto = !statusBloqueadoNoServidor && ehDataFutura(vencimentoReal) ? "pago" : "pendente";
                 if (conta.status_pagamento !== statusCorreto)
                     await this._contaTvRepository.DefinirStatusPagamento(conta.id, statusCorreto);
             } catch (erro) {
