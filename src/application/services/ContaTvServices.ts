@@ -182,15 +182,33 @@ export default class ContaTvServices implements IContaTvServices {
     // exp_date de lá for mais novo que o nosso, foi porque o cliente pagou
     // e a lista foi renovada — atualizamos sozinhos (ver setInterval em server.ts).
     //
-    // Só consultamos contas perto de vencer (ou já vencidas/sem vencimento
-    // salvo, caso do teste de 3h). Uma conta recém-paga por 30 dias não
-    // precisa ser batida a cada 15min — só volta a ser candidata quando o
-    // vencimento salvo estiver a menos de 1 dia de distância de novo.
+    // Dois passos: 1) corrige o status de TODAS as contas comparando o
+    // vencimento já salvo com hoje — é só leitura local, não precisa chamar
+    // o Xtream, então roda sempre, mesmo pra quem vence só daqui a meses
+    // (sem isso, uma conta com vencimento distante nunca teria o status
+    // recalculado, porque nunca entraria no filtro de "perto de vencer").
+    // 2) só pras contas perto de vencer (ou já vencidas/sem vencimento
+    // salvo, caso do teste de 3h) consulta o Xtream de verdade, pra pegar
+    // renovações que a Deyler fez sem avisar.
     async SincronizarVencimentosComLista(): Promise<void> {
         const UM_DIA_MS = 24 * 60 * 60 * 1000;
         const agora = Date.now();
 
         const contas = await this._contaTvRepository.Listar();
+
+        for (const conta of contas) {
+            if (!conta.iptv_vencimento || conta.status_pagamento === "expirado")
+                continue;
+            const statusCorreto = ehDataFutura(new Date(conta.iptv_vencimento)) ? "pago" : "pendente";
+            if (conta.status_pagamento !== statusCorreto) {
+                try {
+                    await this._contaTvRepository.DefinirStatusPagamento(conta.id, statusCorreto);
+                } catch (erro) {
+                    console.error(`Falha ao corrigir status da conta ${conta.id}:`, erro);
+                }
+            }
+        }
+
         const candidatas = contas.filter((c) => {
             if (!c.iptv_usuario?.trim() || !c.iptv_senha?.trim() || !c.iptv_dns?.trim())
                 return false;
@@ -200,6 +218,8 @@ export default class ContaTvServices implements IContaTvServices {
         });
 
         for (const conta of candidatas) {
+            if (conta.status_pagamento === "expirado")
+                continue;
             try {
                 const resultado = await this._xtreamStatusService.ConsultarStatus(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
                 if (!resultado)
