@@ -21,6 +21,9 @@ export default interface IContaTvRepository {
     Listar(): Promise<contaTvModel[]>;
     DefinirStatusPagamento(id: number, status: string): Promise<contaTvModel>;
     DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: Date | null, linkPagamento: string | null): Promise<contaTvModel>;
+    AtualizarLinkPagamento(id: number, linkPagamento: string): Promise<contaTvModel>;
+    EstenderVencimento(id: number, dias: number): Promise<contaTvModel>;
+    AtualizarVencimento(id: number, vencimento: Date): Promise<contaTvModel>;
     DefinirCodigoProvedor(id: number, codigoProvedor: number | null): Promise<contaTvModel>;
     ContarNaoNotificadas(): Promise<number>;
     MarcarNotificada(id: number): Promise<void>;

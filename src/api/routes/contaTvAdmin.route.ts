@@ -13,6 +13,7 @@ contaTvAdminRoute.patch('/:id/provedor', authMiddleware, adminMiddleware, contaT
 contaTvAdminRoute.get('/resumo-por-provedor', authMiddleware, adminMiddleware, contaTvController.ResumoPorProvedor.bind(contaTvController));
 contaTvAdminRoute.patch('/:id/status', authMiddleware, adminMiddleware, contaTvController.DefinirStatusPagamento.bind(contaTvController));
 contaTvAdminRoute.patch('/:id/iptv', authMiddleware, adminMiddleware, contaTvController.DefinirIptv.bind(contaTvController));
+contaTvAdminRoute.post('/:id/gerar-cobranca', authMiddleware, adminMiddleware, contaTvController.GerarCobranca.bind(contaTvController));
 contaTvAdminRoute.get('/nao-lidos/contar', authMiddleware, adminMiddleware, contaTvController.ContarNaoNotificadas.bind(contaTvController));
 contaTvAdminRoute.patch('/:id/marcar-lido', authMiddleware, adminMiddleware, contaTvController.MarcarNotificada.bind(contaTvController));
 contaTvAdminRoute.delete('/:id', authMiddleware, adminMiddleware, contaTvController.Excluir.bind(contaTvController));

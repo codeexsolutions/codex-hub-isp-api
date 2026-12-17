@@ -8,6 +8,7 @@ import routes from "./api/routes";
 import app from "./app";
 import IPainelServices from "./application/interfaces/IPainelService";
 import INotificacaoFaturaServices from "./application/interfaces/INotificacaoFaturaServices";
+import IContaTvServices from "./application/interfaces/IContaTvServices";
 import { errorHandler } from "./api/middleware/errorHandler";
 import { criarServidorSalas } from "./salas/servidorSalas";
 
@@ -44,6 +45,19 @@ setInterval(() => {
         console.error("Erro na varredura de notificação de faturas:", error);
     });
 }, 6 * 60 * 60 * 1000);
+
+// Varredura periódica dos clientes synk-tv: consulta o próprio servidor
+// Xtream (exp_date do player_api.php, fonte real — ver XtreamStatusService)
+// só das contas perto de vencer (≤1 dia, ou sem vencimento salvo — caso do
+// teste de 3h) e atualiza o vencimento/status "pago" sozinho se a lista
+// foi renovada. Contas recém-pagas por 30 dias não são batidas de novo até
+// se aproximarem do vencimento.
+setInterval(() => {
+    const contaTvServices = container.resolve<IContaTvServices>("IContaTvServices");
+    contaTvServices.SincronizarVencimentosComLista().catch((error) => {
+        console.error("Erro na varredura de vencimentos (synk-tv):", error);
+    });
+}, 60 * 60 * 1000);
 
 // Varredura periódica de comissão do parceiro: gera a fatura do mês fechado
 // (Synk + provedor) pra quem teve venda validada e ainda não tem fatura —

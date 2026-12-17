@@ -132,6 +132,19 @@ export default class ContaTvController {
         }
     }
 
+    async GerarCobranca(req: Request, res: Response) {
+        const id = Number.parseInt(req.params.id as string);
+        const { plano } = req.body || {};
+
+        try {
+            const conta = await this._contaTvService.GerarCobranca(id, plano);
+            const { senha_hash, ...resto } = conta as any;
+            return res.json({ data: resto });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
+
     async DefinirIptv(req: Request, res: Response) {
         const id = Number.parseInt(req.params.id as string);
         const { usuario, senha, dns, vencimento, linkPagamento } = req.body || {};

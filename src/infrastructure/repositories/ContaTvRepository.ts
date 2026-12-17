@@ -52,6 +52,29 @@ export default class ContaTvRepository implements IContaTvRepository {
         return result[0];
     }
 
+    async AtualizarLinkPagamento(id: number, linkPagamento: string): Promise<contaTvModel> {
+        const update = `UPDATE contas_tv SET link_pagamento = $1 WHERE id = $2 RETURNING *;`;
+        const result = await this._db.Execulte<contaTvModel>(update, [linkPagamento, id]);
+        return result[0];
+    }
+
+    // Renova a partir do vencimento atual (se ainda não venceu) ou de agora
+    // (se já tiver vencido) — assim um pagamento feito antes do vencimento
+    // não "perde" os dias que ainda restavam.
+    async EstenderVencimento(id: number, dias: number): Promise<contaTvModel> {
+        const update = `UPDATE contas_tv
+            SET iptv_vencimento = GREATEST(iptv_vencimento, now()) + ($1 || ' days')::interval
+            WHERE id = $2 RETURNING *;`;
+        const result = await this._db.Execulte<contaTvModel>(update, [dias, id]);
+        return result[0];
+    }
+
+    async AtualizarVencimento(id: number, vencimento: Date): Promise<contaTvModel> {
+        const update = `UPDATE contas_tv SET iptv_vencimento = $1 WHERE id = $2 RETURNING *;`;
+        const result = await this._db.Execulte<contaTvModel>(update, [vencimento, id]);
+        return result[0];
+    }
+
     async DefinirCodigoProvedor(id: number, codigoProvedor: number | null): Promise<contaTvModel> {
         const update = `UPDATE contas_tv SET codigo_provedor_fk = $1 WHERE id = $2 RETURNING *;`;
         const result = await this._db.Execulte<contaTvModel>(update, [codigoProvedor, id]);

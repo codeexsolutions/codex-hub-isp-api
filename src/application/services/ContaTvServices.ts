@@ -4,6 +4,8 @@ import IContaTvServices, { CadastroContaTvResultado } from "../interfaces/IConta
 import IContaTvRepository, { DadosIptvTeste, ResumoClientesPorProvedor } from "../../core/interfaces/IContaTvRepository";
 import ILinkTesteIptvRepository from "../../core/interfaces/ILinkTesteIptvRepository";
 import DeylerTrialService from "../../infrastructure/apis/DeylerTrialService";
+import MercadoPagoService from "../../infrastructure/apis/MercadoPagoService";
+import XtreamStatusService from "../../infrastructure/apis/XtreamStatusService";
 import { contaTvModel } from "../../core/models/contaTvModel";
 import JwtService from "./JwtServices";
 import IProvedorServices from "../interfaces/IProvedorServices";
@@ -16,6 +18,8 @@ export default class ContaTvServices implements IContaTvServices {
     private readonly _contaTvRepository: IContaTvRepository;
     private readonly _linkTesteIptvRepository: ILinkTesteIptvRepository;
     private readonly _deylerTrialService: DeylerTrialService;
+    private readonly _mercadoPagoService: MercadoPagoService;
+    private readonly _xtreamStatusService: XtreamStatusService;
     private readonly _provedorServices: IProvedorServices;
     private readonly _jwtService: JwtService;
 
@@ -23,11 +27,15 @@ export default class ContaTvServices implements IContaTvServices {
         @inject("IContaTvRepository") contaTvRepository: IContaTvRepository,
         @inject("ILinkTesteIptvRepository") linkTesteIptvRepository: ILinkTesteIptvRepository,
         @inject(DeylerTrialService) deylerTrialService: DeylerTrialService,
+        @inject(MercadoPagoService) mercadoPagoService: MercadoPagoService,
+        @inject(XtreamStatusService) xtreamStatusService: XtreamStatusService,
         @inject("IProvedorServices") provedorServices: IProvedorServices,
     ) {
         this._contaTvRepository = contaTvRepository;
         this._linkTesteIptvRepository = linkTesteIptvRepository;
         this._deylerTrialService = deylerTrialService;
+        this._mercadoPagoService = mercadoPagoService;
+        this._xtreamStatusService = xtreamStatusService;
         this._provedorServices = provedorServices;
         this._jwtService = new JwtService();
     }
@@ -150,12 +158,76 @@ export default class ContaTvServices implements IContaTvServices {
         return await this._contaTvRepository.DefinirStatusPagamento(id, status);
     }
 
+    // Chamado só pelo webhook do Mercado Pago quando um pagamento é
+    // aprovado: marca como pago e estende o vencimento pelos dias do plano
+    // comprado (metadata.dias da preferência — ver MercadoPagoService).
+    async ConfirmarPagamento(id: number, dias: number): Promise<contaTvModel> {
+        await this._contaTvRepository.DefinirStatusPagamento(id, "pago");
+        if (dias > 0)
+            return await this._contaTvRepository.EstenderVencimento(id, dias);
+        return await this._contaTvRepository.ObterPorId(id) as contaTvModel;
+    }
+
+    // O vencimento salvo no nosso backend só muda quando alguém atualiza
+    // manualmente (admin ou cadastro) — não reflete renovações que o
+    // cliente fez de verdade na Deyler. A fonte real é o próprio servidor
+    // Xtream: consultamos o login (player_api.php) de cada conta e, se o
+    // exp_date de lá for mais novo que o nosso, foi porque o cliente pagou
+    // e a lista foi renovada — atualizamos sozinhos (ver setInterval em server.ts).
+    //
+    // Só consultamos contas perto de vencer (ou já vencidas/sem vencimento
+    // salvo, caso do teste de 3h). Uma conta recém-paga por 30 dias não
+    // precisa ser batida a cada 15min — só volta a ser candidata quando o
+    // vencimento salvo estiver a menos de 1 dia de distância de novo.
+    async SincronizarVencimentosComLista(): Promise<void> {
+        const UM_DIA_MS = 24 * 60 * 60 * 1000;
+        const agora = Date.now();
+
+        const contas = await this._contaTvRepository.Listar();
+        const candidatas = contas.filter((c) => {
+            if (!c.iptv_usuario?.trim() || !c.iptv_senha?.trim() || !c.iptv_dns?.trim())
+                return false;
+            if (!c.iptv_vencimento)
+                return true;
+            return new Date(c.iptv_vencimento).getTime() - agora <= UM_DIA_MS;
+        });
+
+        for (const conta of candidatas) {
+            try {
+                const vencimentoReal = await this._xtreamStatusService.ConsultarVencimento(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
+                if (!vencimentoReal)
+                    continue;
+
+                const vencimentoAtual = conta.iptv_vencimento ? new Date(conta.iptv_vencimento).getTime() : 0;
+                if (vencimentoReal.getTime() > vencimentoAtual) {
+                    await this._contaTvRepository.AtualizarVencimento(conta.id, vencimentoReal);
+                    if (conta.status_pagamento !== "pago")
+                        await this._contaTvRepository.DefinirStatusPagamento(conta.id, "pago");
+                }
+            } catch (erro) {
+                console.error(`Falha ao sincronizar vencimento da conta ${conta.id}:`, erro);
+            }
+        }
+    }
+
     async DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: string | null, linkPagamento?: string | null): Promise<contaTvModel> {
         if (!usuario?.trim() || !senha?.trim() || !dns?.trim())
             throw new Error("Informe usuário, senha e DNS.");
         return await this._contaTvRepository.DefinirIptv(
             id, usuario.trim(), senha.trim(), dns.trim(), vencimento ? new Date(vencimento) : null, linkPagamento?.trim() || null,
         );
+    }
+
+    // Pro admin mandar um novo link de renovação pra um cliente já
+    // existente (ex: o link anterior expirou, ou é hora de cobrar de novo).
+    // plano: "30" (R$25/30 dias) ou "90" (R$75/90 dias) — ver PLANOS_RENOVACAO.
+    async GerarCobranca(id: number, plano: string): Promise<contaTvModel> {
+        const conta = await this._contaTvRepository.ObterPorId(id);
+        if (!conta)
+            throw new Error("Conta não encontrada.");
+
+        const cobranca = await this._mercadoPagoService.CriarCobranca(conta.id.toString(), plano);
+        return await this._contaTvRepository.AtualizarLinkPagamento(conta.id, cobranca.linkPagamento);
     }
 
     async DefinirCodigoProvedor(id: number, codigoProvedor?: string | null): Promise<contaTvModel> {
