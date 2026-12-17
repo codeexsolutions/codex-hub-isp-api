@@ -179,6 +179,18 @@ export default class ContaTvController {
         }
     }
 
+    // Dispara na hora a mesma varredura que roda sozinha de 1 em 1 hora
+    // (ver setInterval em server.ts) — útil pra forçar a atualização sem
+    // esperar o próximo ciclo.
+    async SincronizarVencimentos(req: Request, res: Response) {
+        try {
+            await this._contaTvService.SincronizarVencimentosComLista();
+            return res.json({ data: { ok: true } });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
+
     // Volume de clientes gerados por provedor — base pra cobrar o provedor
     // pelo uso do app (substitui a cobrança por chave de ativação manual).
     async ResumoPorProvedor(req: Request, res: Response) {
