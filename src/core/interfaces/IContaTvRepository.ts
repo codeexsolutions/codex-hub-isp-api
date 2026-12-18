@@ -17,7 +17,7 @@ export type ResumoClientesPorProvedor = {
 export default interface IContaTvRepository {
     ObterPorEmail(email: string): Promise<contaTvModel | null>;
     ObterPorId(id: number): Promise<contaTvModel | null>;
-    Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null): Promise<contaTvModel>;
+    Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null, codigoParceiro: string | null): Promise<contaTvModel>;
     Listar(): Promise<contaTvModel[]>;
     DefinirStatusPagamento(id: number, status: string): Promise<contaTvModel>;
     DefinirIptv(id: number, usuario: string, senha: string, dns: string, vencimento: Date | null, linkPagamento: string | null): Promise<contaTvModel>;

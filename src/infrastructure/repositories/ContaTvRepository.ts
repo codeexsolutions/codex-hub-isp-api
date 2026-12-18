@@ -24,13 +24,13 @@ export default class ContaTvRepository implements IContaTvRepository {
         return result[0] ?? null;
     }
 
-    async Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null): Promise<contaTvModel> {
+    async Criar(nome: string, email: string, senhaHash: string, iptv: DadosIptvTeste, codigoProvedor: number | null, codigoParceiro: string | null): Promise<contaTvModel> {
         const insert = `INSERT INTO contas_tv
-            (nome, email, senha_hash, iptv_usuario, iptv_senha, iptv_dns, iptv_pacote, iptv_vencimento, link_pagamento, codigo_provedor_fk)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *;`;
+            (nome, email, senha_hash, iptv_usuario, iptv_senha, iptv_dns, iptv_pacote, iptv_vencimento, link_pagamento, codigo_provedor_fk, codigo_parceiro_fk)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *;`;
         const result = await this._db.Execulte<contaTvModel>(insert, [
             nome, email, senhaHash,
-            iptv.usuario, iptv.senha, iptv.dns, iptv.pacote, iptv.vencimento, iptv.linkPagamento, codigoProvedor,
+            iptv.usuario, iptv.senha, iptv.dns, iptv.pacote, iptv.vencimento, iptv.linkPagamento, codigoProvedor, codigoParceiro,
         ]);
         return result[0];
     }

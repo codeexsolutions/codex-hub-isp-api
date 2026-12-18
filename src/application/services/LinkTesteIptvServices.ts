@@ -28,4 +28,20 @@ export default class LinkTesteIptvServices implements ILinkTesteIptvServices {
     async DefinirPadrao(id: number): Promise<linkTesteIptvModel> {
         return await this._linkTesteIptvRepository.DefinirPadrao(id);
     }
+
+    async DefinirParceiro(id: number, valorMensal: number | null): Promise<linkTesteIptvModel> {
+        if (valorMensal != null && !(Number(valorMensal) >= 0))
+            throw new Error("Valor mensal inválido.");
+        return await this._linkTesteIptvRepository.DefinirParceiro(id, valorMensal != null ? Number(valorMensal) : null);
+    }
+
+    async RemoverParceiro(id: number): Promise<linkTesteIptvModel> {
+        return await this._linkTesteIptvRepository.RemoverParceiro(id);
+    }
+
+    async DefinirStatusParceiro(id: number, status: string): Promise<linkTesteIptvModel> {
+        if (!["ativo", "inativo"].includes(status))
+            throw new Error("Status inválido.");
+        return await this._linkTesteIptvRepository.DefinirStatusParceiro(id, status);
+    }
 }

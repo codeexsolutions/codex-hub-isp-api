@@ -68,7 +68,28 @@ export default class ContaTvServices implements IContaTvServices {
         return Number.parseInt(codigoProvedor.trim());
     }
 
-    async Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null): Promise<CadastroContaTvResultado> {
+    // Código de parceiro é opcional: se vier, precisa existir e estar ativo
+    // (o cliente cria conta já usando o link de teste daquele parceiro — ex.:
+    // P2 Player — em vez do padrão/Deyler). Sem código, cai no padrão, que
+    // também é um parceiro (Deyler), só que implícito. Em ambos os casos a
+    // conta sai marcada com o código de quem gerou o teste, pra cobrança por
+    // volume.
+    private async resolverLinkTeste(codigoParceiro?: string | null) {
+        const codigoNormalizado = codigoParceiro?.trim().toUpperCase() || null;
+
+        const linkTeste = codigoNormalizado
+            ? await this._linkTesteIptvRepository.ObterPorCodigoParceiro(codigoNormalizado)
+            : await this._linkTesteIptvRepository.ObterPadrao();
+
+        if (codigoNormalizado && !linkTeste)
+            throw new Error("Código de parceiro inválido.");
+        if (!linkTeste)
+            throw new Error("Nenhum link de teste IPTV configurado no painel ainda.");
+
+        return linkTeste;
+    }
+
+    async Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null, codigoParceiro?: string | null): Promise<CadastroContaTvResultado> {
         if (!nome?.trim() || !email?.trim() || !senha || senha.length < 6)
             throw new Error("Informe nome, email e uma senha com pelo menos 6 caracteres.");
 
@@ -78,15 +99,12 @@ export default class ContaTvServices implements IContaTvServices {
             throw new Error("Já existe uma conta com esse email.");
 
         const codigoProvedorValidado = await this.validarCodigoProvedor(codigoProvedor);
-
-        const linkTeste = await this._linkTesteIptvRepository.ObterPadrao();
-        if (!linkTeste)
-            throw new Error("Nenhum link de teste IPTV configurado no painel ainda.");
+        const linkTeste = await this.resolverLinkTeste(codigoParceiro);
 
         const iptv = await this._deylerTrialService.GerarTeste(linkTeste.url);
         const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
 
-        const conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado);
+        const conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado, linkTeste.codigo_parceiro);
 
         return { token: this.gerarToken(conta), conta };
     }
@@ -99,7 +117,7 @@ export default class ContaTvServices implements IContaTvServices {
     async CadastrarManual(
         nome: string, email: string, senha: string, codigoProvedor?: string | null,
         iptvManual?: { usuario?: string; senha?: string; dns?: string; vencimento?: string | null },
-        statusPagamento?: string, linkPagamento?: string,
+        statusPagamento?: string, linkPagamento?: string, codigoParceiro?: string | null,
     ): Promise<CadastroContaTvResultado> {
         if (!nome?.trim() || !email?.trim())
             throw new Error("Informe nome e email.");
@@ -112,6 +130,7 @@ export default class ContaTvServices implements IContaTvServices {
         const codigoProvedorValidado = await this.validarCodigoProvedor(codigoProvedor);
 
         let iptv: DadosIptvTeste;
+        let codigoParceiroAplicado: string | null = null;
         if (iptvManual?.usuario?.trim() && iptvManual?.senha?.trim() && iptvManual?.dns?.trim()) {
             iptv = {
                 usuario: iptvManual.usuario.trim(),
@@ -122,14 +141,13 @@ export default class ContaTvServices implements IContaTvServices {
                 linkPagamento: linkPagamento?.trim() || "",
             };
         } else {
-            const linkTeste = await this._linkTesteIptvRepository.ObterPadrao();
-            if (!linkTeste)
-                throw new Error("Nenhum link de teste IPTV configurado no painel ainda.");
+            const linkTeste = await this.resolverLinkTeste(codigoParceiro);
             iptv = await this._deylerTrialService.GerarTeste(linkTeste.url);
+            codigoParceiroAplicado = linkTeste.codigo_parceiro;
         }
 
         const senhaHash = await bcrypt.hash(senha, SALT_ROUNDS);
-        let conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado);
+        let conta = await this._contaTvRepository.Criar(nome.trim(), emailNormalizado, senhaHash, iptv, codigoProvedorValidado, codigoParceiroAplicado);
 
         if (statusPagamento && statusPagamento !== "pendente") {
             if (!["pago", "expirado"].includes(statusPagamento))

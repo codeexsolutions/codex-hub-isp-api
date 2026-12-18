@@ -23,6 +23,7 @@ function paraResposta(resultado: { token: string; conta: any }) {
         statusPagamento: conta.status_pagamento,
         linkPagamento: conta.link_pagamento,
         codigoProvedor: conta.codigo_provedor_fk ? String(conta.codigo_provedor_fk) : null,
+        codigoParceiro: conta.codigo_parceiro_fk ?? null,
     };
 }
 
@@ -36,10 +37,10 @@ export default class ContaTvController {
     }
 
     async Cadastrar(req: Request, res: Response) {
-        const { nome, email, senha, codigoProvedor } = req.body || {};
+        const { nome, email, senha, codigoProvedor, codigoParceiro } = req.body || {};
 
         try {
-            const resultado = await this._contaTvService.Cadastrar(nome, email, senha, codigoProvedor);
+            const resultado = await this._contaTvService.Cadastrar(nome, email, senha, codigoProvedor, codigoParceiro);
             return res.status(201).json({ data: paraResposta(resultado) });
         } catch (error: any) {
             return res.status(400).json({ message: error.message });
@@ -69,6 +70,7 @@ export default class ContaTvController {
                     statusPagamento: conta.status_pagamento,
                     linkPagamento: conta.link_pagamento,
                     codigoProvedor: conta.codigo_provedor_fk ? String(conta.codigo_provedor_fk) : null,
+                    codigoParceiro: conta.codigo_parceiro_fk ?? null,
                 },
             });
         } catch (error: any) {
@@ -89,13 +91,13 @@ export default class ContaTvController {
     // automático (mesmo fluxo do cadastro público) — senão usa a credencial
     // informada direto (ex.: migrando um cliente de outro sistema).
     async CadastrarManual(req: Request, res: Response) {
-        const { nome, email, senha, codigoProvedor, iptvUsuario, iptvSenha, iptvDns, vencimento, statusPagamento, linkPagamento } = req.body || {};
+        const { nome, email, senha, codigoProvedor, iptvUsuario, iptvSenha, iptvDns, vencimento, statusPagamento, linkPagamento, codigoParceiro } = req.body || {};
 
         try {
             const resultado = await this._contaTvService.CadastrarManual(
                 nome, email, senha || senhaAleatoria(), codigoProvedor,
                 { usuario: iptvUsuario, senha: iptvSenha, dns: iptvDns, vencimento },
-                statusPagamento, linkPagamento,
+                statusPagamento, linkPagamento, codigoParceiro,
             );
             const { senha_hash, ...conta } = resultado.conta as any;
             return res.status(201).json({ data: conta });

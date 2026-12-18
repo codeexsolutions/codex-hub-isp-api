@@ -13,4 +13,5 @@ export type contaTvModel = {
     notificado: boolean;
     criado_em: string;
     codigo_provedor_fk: number | null;
+    codigo_parceiro_fk: string | null;
 }

@@ -37,4 +37,39 @@ export default class LinkTesteIptvController {
             return res.status(400).json({ message: error.message });
         }
     }
+
+    async DefinirParceiro(req: Request, res: Response) {
+        const id = Number.parseInt(req.params.id as string);
+        const { valorMensal } = req.body || {};
+
+        try {
+            const link = await this._linkTesteIptvService.DefinirParceiro(id, valorMensal != null ? Number(valorMensal) : null);
+            return res.json({ data: link });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
+
+    async RemoverParceiro(req: Request, res: Response) {
+        const id = Number.parseInt(req.params.id as string);
+
+        try {
+            const link = await this._linkTesteIptvService.RemoverParceiro(id);
+            return res.json({ data: link });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
+
+    async DefinirStatusParceiro(req: Request, res: Response) {
+        const id = Number.parseInt(req.params.id as string);
+        const { status } = req.body || {};
+
+        try {
+            const link = await this._linkTesteIptvService.DefinirStatusParceiro(id, status);
+            return res.json({ data: link });
+        } catch (error: any) {
+            return res.status(400).json({ message: error.message });
+        }
+    }
 }
