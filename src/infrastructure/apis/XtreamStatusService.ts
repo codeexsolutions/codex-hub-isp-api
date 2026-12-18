@@ -42,9 +42,15 @@ export default class XtreamStatusService {
             const response = await fetch(url, { headers: { Connection: "close" }, signal: AbortSignal.timeout(20000) });
             if (!response.ok) return null;
 
+            // Um Xtream saudável sempre devolve JSON aqui, mesmo pra login
+            // inválido (user_info.auth: 0). Quando o usuário/senha não existe
+            // mais na revenda, o XUI.one responde com uma página HTML de erro
+            // ("INVALID_CREDENTIALS") em vez de JSON — isso também conta como
+            // login inválido, não como instabilidade do servidor.
             const json: any = await response.json().catch(() => null);
+            if (!json) return "invalido";
             const info = json?.user_info;
-            if (!info) return null;
+            if (!info) return "invalido";
             if (Number(info.auth) !== 1 || !info.exp_date) return "invalido";
 
             const timestamp = Number(info.exp_date);
