@@ -226,8 +226,12 @@ export default class ContaTvServices implements IContaTvServices {
                     continue;
                 const { vencimento: vencimentoReal, status: statusXtream } = resultado;
 
-                const vencimentoAtual = conta.iptv_vencimento ? new Date(conta.iptv_vencimento).getTime() : 0;
-                if (vencimentoReal.getTime() > vencimentoAtual)
+                // Quem manda é a data que vem da lista — se não tiver vencimento
+                // salvo, ou se o que está salvo for diferente do real (incluindo
+                // pra trás, caso alguém tenha digitado errado na mão), substitui
+                // pelo valor do Xtream.
+                const vencimentoAtual = conta.iptv_vencimento ? new Date(conta.iptv_vencimento).getTime() : null;
+                if (vencimentoAtual === null || vencimentoReal.getTime() !== vencimentoAtual)
                     await this._contaTvRepository.AtualizarVencimento(conta.id, vencimentoReal);
 
                 // Status é a data (sem hora) combinada com o status cru do Xtream:
