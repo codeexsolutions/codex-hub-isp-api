@@ -189,7 +189,9 @@ export default class ContaTvServices implements IContaTvServices {
     // recalculado, porque nunca entraria no filtro de "perto de vencer").
     // 2) só pras contas perto de vencer (ou já vencidas/sem vencimento
     // salvo, caso do teste de 3h) consulta o Xtream de verdade, pra pegar
-    // renovações que a Deyler fez sem avisar.
+    // renovações que a Deyler fez sem avisar. Se o login não existir mais
+    // na revenda (teste apagado) ou o próprio servidor disser que a lista
+    // está banida/desativada, marca expirado — ninguém renovou de verdade.
     async SincronizarVencimentosComLista(): Promise<void> {
         const UM_DIA_MS = 24 * 60 * 60 * 1000;
         const agora = Date.now();
@@ -222,8 +224,17 @@ export default class ContaTvServices implements IContaTvServices {
                 continue;
             try {
                 const resultado = await this._xtreamStatusService.ConsultarStatus(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
-                if (!resultado)
+                if (resultado === null)
                     continue;
+
+                // Servidor respondeu e recusou o login — usuário/senha não
+                // existem mais na revenda (ex: teste expirado foi apagado lá).
+                // Não dá pra saber o vencimento real, então só marca expirado.
+                if (resultado === "invalido") {
+                    await this._contaTvRepository.DefinirStatusPagamento(conta.id, "expirado");
+                    continue;
+                }
+
                 const { vencimento: vencimentoReal, status: statusXtream } = resultado;
 
                 // Quem manda é a data que vem da lista — se não tiver vencimento
@@ -237,10 +248,13 @@ export default class ContaTvServices implements IContaTvServices {
                 // Status é a data (sem hora) combinada com o status cru do Xtream:
                 // vencimento depois de hoje = pago, hoje ou antes = pendente — mas
                 // se o próprio servidor disser que a lista está banida/desativada/
-                // expirada, isso prevalece mesmo com data futura (ex: cliente banido
-                // antes de vencer continua "Banned" lá, não deve aparecer como pago).
+                // expirada, a conta está morta de verdade (ninguém renovou) e vai
+                // direto pra expirado, mesmo com data futura (ex: cliente banido
+                // antes de vencer continua "Banned" lá).
                 const statusBloqueadoNoServidor = ["expired", "banned", "disabled"].includes(statusXtream.toLowerCase());
-                const statusCorreto = !statusBloqueadoNoServidor && ehDataFutura(vencimentoReal) ? "pago" : "pendente";
+                const statusCorreto = statusBloqueadoNoServidor
+                    ? "expirado"
+                    : ehDataFutura(vencimentoReal) ? "pago" : "pendente";
                 if (conta.status_pagamento !== statusCorreto)
                     await this._contaTvRepository.DefinirStatusPagamento(conta.id, statusCorreto);
             } catch (erro) {

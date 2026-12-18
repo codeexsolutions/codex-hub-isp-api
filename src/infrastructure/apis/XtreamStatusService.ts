@@ -15,6 +15,13 @@ export type StatusXtream = {
     status: string;
 };
 
+// "invalido" = o servidor respondeu e recusou o login (usuário/senha errados
+// ou excluído da revenda) — sinal confiável de que a conta não existe mais.
+// null = não deu pra saber (timeout, servidor fora do ar, resposta
+// malformada) — nesse caso é melhor não mexer no status, pra não marcar como
+// inválida uma conta só porque o servidor estava instável no momento.
+export type ResultadoConsultaXtream = StatusXtream | "invalido" | null;
+
 // A Deyler não avisa quando um cliente renova (sem API/webhook documentado,
 // e a página de checkout que exporia isso é bloqueada por Cloudflare pro
 // nosso backend — ver DeylerCheckoutStatusService, removido por não
@@ -25,7 +32,7 @@ export type StatusXtream = {
 @injectable()
 export default class XtreamStatusService {
 
-    async ConsultarStatus(dns: string, usuario: string, senha: string): Promise<StatusXtream | null> {
+    async ConsultarStatus(dns: string, usuario: string, senha: string): Promise<ResultadoConsultaXtream> {
         const base = normalizarServidor(dns);
         if (!base || !usuario || !senha) return null;
 
@@ -37,10 +44,11 @@ export default class XtreamStatusService {
 
             const json: any = await response.json().catch(() => null);
             const info = json?.user_info;
-            if (!info || Number(info.auth) !== 1 || !info.exp_date) return null;
+            if (!info) return null;
+            if (Number(info.auth) !== 1 || !info.exp_date) return "invalido";
 
             const timestamp = Number(info.exp_date);
-            if (!Number.isFinite(timestamp)) return null;
+            if (!Number.isFinite(timestamp)) return "invalido";
 
             return { vencimento: new Date(timestamp * 1000), status: String(info.status ?? "") };
         } catch {
