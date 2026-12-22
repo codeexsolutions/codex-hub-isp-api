@@ -18,6 +18,11 @@ export default class ContaTvRepository implements IContaTvRepository {
         return result[0] ?? null;
     }
 
+    async ListarPorIptvUsuario(usuario: string): Promise<contaTvModel[]> {
+        const select = `SELECT * FROM contas_tv WHERE iptv_usuario = $1;`;
+        return await this._db.Execulte<contaTvModel>(select, [usuario]);
+    }
+
     async ObterPorId(id: number): Promise<contaTvModel | null> {
         const select = `SELECT * FROM contas_tv WHERE id = $1;`;
         const result = await this._db.Execulte<contaTvModel>(select, [id]);

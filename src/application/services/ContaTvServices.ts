@@ -49,7 +49,7 @@ export default class ContaTvServices implements IContaTvServices {
 
     private gerarToken(conta: contaTvModel): string {
         const codigoProvedor = conta.codigo_provedor_fk != null ? conta.codigo_provedor_fk.toString() : "";
-        return this._jwtService.GerarToken({ id: conta.id.toString(), codigoProvedor, contaTvId: conta.id.toString(), role: "conta-tv" });
+        return this._jwtService.GerarToken({ id: conta.id.toString(), codigoProvedor, contaTvId: conta.id.toString(), role: "conta-tv" }, "90d");
     }
 
     // Código de provedor é opcional: se vier, precisa existir (o cliente
@@ -90,7 +90,7 @@ export default class ContaTvServices implements IContaTvServices {
     }
 
     async Cadastrar(nome: string, email: string, senha: string, codigoProvedor?: string | null, codigoParceiro?: string | null): Promise<CadastroContaTvResultado> {
-        if (!nome?.trim() || !email?.trim() || !senha || senha.length < 6)
+        if (typeof nome !== "string" || typeof email !== "string" || typeof senha !== "string" || !nome.trim() || !email.trim() || senha.length < 6)
             throw new Error("Informe nome, email e uma senha com pelo menos 6 caracteres.");
 
         const emailNormalizado = email.trim().toLowerCase();
@@ -159,18 +159,32 @@ export default class ContaTvServices implements IContaTvServices {
     }
 
     async Login(email: string, senha: string): Promise<CadastroContaTvResultado> {
-        const conta = await this._contaTvRepository.ObterPorEmail(email?.trim().toLowerCase());
-        if (!conta || !(await bcrypt.compare(senha ?? "", conta.senha_hash ?? "")))
-            throw new Error("Email ou senha inválido.");
+        const invalido = new Error("Email ou senha inválido.");
+        if (typeof email !== "string" || typeof senha !== "string" || !email.trim() || !senha)
+            throw invalido;
 
-        return { token: this.gerarToken(conta), conta };
+        const porEmail = await this._contaTvRepository.ObterPorEmail(email.trim().toLowerCase());
+        if (porEmail && await bcrypt.compare(senha, porEmail.senha_hash ?? ""))
+            return { token: this.gerarToken(porEmail), conta: porEmail };
+
+        // Também aceita o usuário e a senha da lista IPTV. Se duas contas usam
+        // a mesma lista não dá pra saber de quem é: só pelo email.
+        const daLista = (await this._contaTvRepository.ListarPorIptvUsuario(email.trim()))
+            .filter((c) => c.iptv_senha && c.iptv_senha === senha.trim());
+        if (daLista.length > 1)
+            throw new Error("Esse usuário está em mais de uma conta. Entre com o email.");
+        if (!daLista.length)
+            throw invalido;
+
+        return { token: this.gerarToken(daLista[0]), conta: daLista[0] };
     }
 
-    async ObterMinhaConta(contaId: number): Promise<contaTvModel> {
+    // Devolve um token novo: quem usa o app não precisa entrar de novo.
+    async ObterMinhaConta(contaId: number): Promise<CadastroContaTvResultado> {
         const conta = await this._contaTvRepository.ObterPorId(contaId);
         if (!conta)
             throw new Error("Conta não encontrada.");
-        return conta;
+        return { token: this.gerarToken(conta), conta };
     }
 
     async Listar(): Promise<contaTvModel[]> {

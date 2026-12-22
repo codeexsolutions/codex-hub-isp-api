@@ -19,11 +19,11 @@ export default class JwtService {
         this.refreshSecret = refresh;
     }
     
-    GerarToken(data:payloadToken): string {
+    GerarToken(data:payloadToken, validade: "12h" | "90d" = "12h"): string {
         return jwt.sign(
             data, 
             this.accessSecret, {
-            expiresIn: "12h",
+            expiresIn: validade,
         });
     }
 

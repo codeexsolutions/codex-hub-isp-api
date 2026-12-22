@@ -18,6 +18,8 @@ function paraResposta(resultado: { token: string; conta: any }) {
     const { token, conta } = resultado;
     return {
         token,
+        nome: conta.nome,
+        email: conta.email,
         iptv: { usuario: conta.iptv_usuario, senha: conta.iptv_senha, dns: conta.iptv_dns },
         vencimento: conta.iptv_vencimento,
         statusPagamento: conta.status_pagamento,
@@ -62,19 +64,23 @@ export default class ContaTvController {
         const contaId = Number.parseInt(req.usuario?.contaTvId as string);
 
         try {
-            const conta = await this._contaTvService.ObterMinhaConta(contaId);
-            return res.json({
-                data: {
-                    iptv: { usuario: conta.iptv_usuario, senha: conta.iptv_senha, dns: conta.iptv_dns },
-                    vencimento: conta.iptv_vencimento,
-                    statusPagamento: conta.status_pagamento,
-                    linkPagamento: conta.link_pagamento,
-                    codigoProvedor: conta.codigo_provedor_fk ? String(conta.codigo_provedor_fk) : null,
-                    codigoParceiro: conta.codigo_parceiro_fk ?? null,
-                },
-            });
+            const resultado = await this._contaTvService.ObterMinhaConta(contaId);
+            return res.json({ data: paraResposta(resultado) });
         } catch (error: any) {
             return res.status(404).json({ message: error.message });
+        }
+    }
+
+    // O próprio cliente apaga a conta pelo app (exigência da App Store e da
+    // Play Store). O id vem do token, nunca do pedido.
+    async ExcluirMinha(req: AuthRequest, res: Response) {
+        const contaId = Number.parseInt(req.usuario?.contaTvId as string);
+
+        try {
+            await this._contaTvService.Excluir(contaId);
+            return res.json({ data: { ok: true } });
+        } catch {
+            return res.status(500).json({ message: "Não deu pra excluir agora. Tente de novo." });
         }
     }
 

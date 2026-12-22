@@ -8,6 +8,9 @@ import rateLimit from "express-rate-limit";
 export const contaTvCadastroRateLimit = rateLimit({
     windowMs: 24 * 60 * 60 * 1000,
     limit: 3,
+    // email repetido ou senha curta não gasta uma das 3 (o excesso de erros é
+    // barrado em contaTvTentativasRateLimit)
+    skipFailedRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
     message: { statusCode: 429, message: "Muitos cadastros a partir desse endereço. Tente de novo mais tarde." },

@@ -14,7 +14,7 @@ export default interface IContaTvServices {
         statusPagamento?: string, linkPagamento?: string, codigoParceiro?: string | null,
     ): Promise<CadastroContaTvResultado>;
     Login(email: string, senha: string): Promise<CadastroContaTvResultado>;
-    ObterMinhaConta(contaId: number): Promise<contaTvModel>;
+    ObterMinhaConta(contaId: number): Promise<CadastroContaTvResultado>;
 
     Listar(): Promise<contaTvModel[]>;
     DefinirStatusPagamento(id: number, status: string): Promise<contaTvModel>;
