@@ -11,6 +11,7 @@ import INotificacaoFaturaServices from "./application/interfaces/INotificacaoFat
 import IContaTvServices from "./application/interfaces/IContaTvServices";
 import { errorHandler } from "./api/middleware/errorHandler";
 import { criarServidorSalas } from "./salas/servidorSalas";
+import { limparCacheVideoAntigo } from "./api/controllers/capasGuardadas";
 
 app.get('/hub-api-isp', (req, res) => res.json({"message":"Check"}))
 app.use('/v1', routes)
@@ -68,3 +69,13 @@ setInterval(() => {
         console.error("Erro na varredura de comissão do parceiro:", error);
     });
 }, 6 * 60 * 60 * 1000);
+
+// Limpeza periódica do cache de vídeo no Supabase Storage (capas-video/ e
+// trechos-video/): apaga o que ninguém acessa há 30+ dias, pra o bucket não
+// crescer pra sempre com preview de filme/série que já saiu do catálogo ou
+// não é mais assistido — roda sozinha, sem depender de ação manual.
+setInterval(() => {
+    limparCacheVideoAntigo().catch((error) => {
+        console.error("Erro na limpeza do cache de vídeo:", error);
+    });
+}, 24 * 60 * 60 * 1000);
