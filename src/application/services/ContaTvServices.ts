@@ -221,9 +221,13 @@ export default class ContaTvServices implements IContaTvServices {
     // recalculado, porque nunca entraria no filtro de "perto de vencer").
     // 2) só pras contas perto de vencer (ou já vencidas/sem vencimento
     // salvo, caso do teste de 3h) consulta o Xtream de verdade, pra pegar
-    // renovações que a Deyler fez sem avisar. Se o login não existir mais
-    // na revenda (teste apagado) ou o próprio servidor disser que a lista
-    // está banida/desativada, marca expirado — ninguém renovou de verdade.
+    // renovações que a Deyler fez sem avisar — inclusive as que já estão
+    // marcadas "expirado" aqui, porque o admin pode ter renovado a lista
+    // na mão depois disso (mesmo login, exp_date novo na revenda) e isso
+    // só aparece consultando de novo, nunca ficando preso no status salvo.
+    // Se o login não existir mais na revenda (teste apagado) ou o próprio
+    // servidor disser que a lista está banida/desativada, marca expirado
+    // de novo — ninguém renovou de verdade.
     async SincronizarVencimentosComLista(): Promise<void> {
         const UM_DIA_MS = 24 * 60 * 60 * 1000;
         const agora = Date.now();
@@ -252,8 +256,6 @@ export default class ContaTvServices implements IContaTvServices {
         });
 
         for (const conta of candidatas) {
-            if (conta.status_pagamento === "expirado")
-                continue;
             try {
                 const resultado = await this._xtreamStatusService.ConsultarStatus(conta.iptv_dns!, conta.iptv_usuario!, conta.iptv_senha!);
                 if (resultado === null)
