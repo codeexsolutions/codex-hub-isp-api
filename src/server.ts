@@ -74,6 +74,12 @@ setInterval(() => {
 // trechos-video/): apaga o que ninguém acessa há 30+ dias, pra o bucket não
 // crescer pra sempre com preview de filme/série que já saiu do catálogo ou
 // não é mais assistido — roda sozinha, sem depender de ação manual.
+// Roda uma vez já na subida: como é só setInterval, cada redeploy do Railway
+// reiniciava a contagem das 24h e, com deploys mais frequentes que isso,
+// a limpeza nunca chegava a rodar de fato.
+limparCacheVideoAntigo().catch((error) => {
+    console.error("Erro na limpeza do cache de vídeo:", error);
+});
 setInterval(() => {
     limparCacheVideoAntigo().catch((error) => {
         console.error("Erro na limpeza do cache de vídeo:", error);
