@@ -110,26 +110,45 @@ export function arquivoGuardado(path: string): Promise<string | null> {
 }
 
 // ---------------------------------------------------------------------------
-// Limpeza automática do cache de vídeo (capas-video/ e trechos-video/) — sem
-// isso o bucket só cresce pra sempre, porque guardarCapa/guardarTrecho nunca
-// apagam nada. Usa o last_accessed_at que o próprio Supabase Storage mantém
-// (atualizado a cada download/HEAD) pra decidir o que ninguém mais assiste;
-// cai pra updated_at/created_at se o arquivo nunca foi acessado de novo desde
-// que subiu. Roda sozinha (ver server.ts), de tempos em tempos.
+// Limpeza automática do cache de vídeo/imagem no Storage — sem isso o bucket
+// só cresce pra sempre, porque guardarCapa/guardarTrecho/guardar (capas do
+// TMDB) nunca apagam nada. Usa o last_accessed_at que o próprio Supabase
+// Storage mantém (atualizado a cada download/HEAD) pra decidir o que ninguém
+// mais assiste; cai pra updated_at/created_at se o arquivo nunca foi acessado
+// de novo desde que subiu. Roda sozinha (ver server.ts), de tempos em tempos.
+//
+// capas-tmdb/ tem uma subpasta por título (capas-tmdb/<tmdbId>/...), por isso
+// a listagem é recursiva (um nível). É seguro apagar aqui: se a capa sumir,
+// o app (MediaCard.tsx) já trata o 404 com onError e cai pro pôster padrão
+// do painel — não fica quebrado, só perde o fundo bonito daquele título até
+// alguém assistir de novo e a ficha ser regravada.
+//
+// imagens/ (pôster do painel/capa de adulto/logo de canal) FICA DE FORA
+// de propósito: o app confia nela pra sempre via localStorage no aparelho
+// do cliente (packages/core/src/api/imagem.ts), sem nenhum onError — apagar
+// aqui deixaria imagem quebrada até o localStorage descartar a entrada por
+// LRU. Só entra nessa limpeza se isso for corrigido no app primeiro.
 // ---------------------------------------------------------------------------
 const DIAS_VALIDADE_CACHE_VIDEO = 30;
+const DIAS_VALIDADE_CACHE_TMDB = 30;
 const TAMANHO_PAGINA_LISTAGEM = 1000;
 const TAMANHO_LOTE_REMOCAO = 500;
 
-async function listarArquivosDaPasta(sb: SupabaseClient, pasta: string): Promise<{ caminho: string; referenciaMs: number }[]> {
+async function listarArquivosDaPasta(sb: SupabaseClient, pasta: string, recursivo = false): Promise<{ caminho: string; referenciaMs: number }[]> {
     const arquivos: { caminho: string; referenciaMs: number }[] = [];
     let offset = 0;
     for (;;) {
         const { data, error } = await sb.storage.from(BUCKET).list(pasta, { limit: TAMANHO_PAGINA_LISTAGEM, offset });
         if (error || !data || data.length === 0) break;
         for (const item of data) {
+            const caminhoItem = `${pasta}/${item.name}`;
+            if (recursivo && item.id == null) {
+                // subpasta (ex: capas-tmdb/<tmdbId>) — desce mais um nível
+                arquivos.push(...(await listarArquivosDaPasta(sb, caminhoItem, recursivo)));
+                continue;
+            }
             const referencia = (item as any).last_accessed_at ?? item.updated_at ?? item.created_at;
-            arquivos.push({ caminho: `${pasta}/${item.name}`, referenciaMs: referencia ? new Date(referencia).getTime() : 0 });
+            arquivos.push({ caminho: caminhoItem, referenciaMs: referencia ? new Date(referencia).getTime() : 0 });
         }
         if (data.length < TAMANHO_PAGINA_LISTAGEM) break;
         offset += TAMANHO_PAGINA_LISTAGEM;
@@ -137,15 +156,21 @@ async function listarArquivosDaPasta(sb: SupabaseClient, pasta: string): Promise
     return arquivos;
 }
 
-export async function limparCacheVideoAntigo(diasValidade = DIAS_VALIDADE_CACHE_VIDEO): Promise<{ removidos: number }> {
+export async function limparCacheVideoAntigo(): Promise<{ removidos: number }> {
     const sb = storage();
     if (!sb) return { removidos: 0 };
 
-    const corte = Date.now() - diasValidade * 24 * 60 * 60 * 1000;
     let removidos = 0;
 
-    for (const pasta of [PASTA, PASTA_TRECHOS]) {
-        const arquivos = await listarArquivosDaPasta(sb, pasta);
+    const pastas = [
+        { pasta: PASTA, dias: DIAS_VALIDADE_CACHE_VIDEO, recursivo: false },
+        { pasta: PASTA_TRECHOS, dias: DIAS_VALIDADE_CACHE_VIDEO, recursivo: false },
+        { pasta: "capas-tmdb", dias: DIAS_VALIDADE_CACHE_TMDB, recursivo: true },
+    ];
+
+    for (const { pasta, dias, recursivo } of pastas) {
+        const corte = Date.now() - dias * 24 * 60 * 60 * 1000;
+        const arquivos = await listarArquivosDaPasta(sb, pasta, recursivo);
         const antigos = arquivos.filter((a) => a.referenciaMs < corte).map((a) => a.caminho);
 
         for (let i = 0; i < antigos.length; i += TAMANHO_LOTE_REMOCAO) {
