@@ -130,7 +130,11 @@ export function arquivoGuardado(path: string): Promise<string | null> {
 // LRU. Só entra nessa limpeza se isso for corrigido no app primeiro.
 // ---------------------------------------------------------------------------
 const DIAS_VALIDADE_CACHE_VIDEO = 30;
-const DIAS_VALIDADE_CACHE_TMDB = 30;
+// 7 dias mesmo (não 30): medido direto no bucket, ~88% das capas já ficam sem
+// acesso novo depois de só 1 semana — a galera não costuma revisitar o mesmo
+// título. Com 30 dias o storage só estabiliza "num patamar alto"; com 7 dias
+// a primeira limpeza já deve liberar a maior parte do 1,6GB acumulado.
+const DIAS_VALIDADE_CACHE_TMDB = 7;
 const TAMANHO_PAGINA_LISTAGEM = 1000;
 const TAMANHO_LOTE_REMOCAO = 500;
 
